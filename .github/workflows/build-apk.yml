@@ -1,0 +1,75 @@
+# Builds the LibPulse APK on GitHub's servers (they install Flutter themselves).
+# Needs these repository secrets (Settings › Secrets and variables › Actions):
+#   FB_APP_ID              Meta app ID
+#   FB_CLIENT_TOKEN        Meta client token
+#   FIREBASE_OPTIONS_DART  full text of lib/firebase_options.dart (from `flutterfire configure`)
+#   ANDROID_KEYSTORE_B64   signing key as base64 text (keeps the Facebook key hash the same every build)
+# Download the APK from the run page › Artifacts › libpulse-apk.
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        env:
+          FB_APP_ID: ${{ secrets.FB_APP_ID }}
+          FB_CLIENT_TOKEN: ${{ secrets.FB_CLIENT_TOKEN }}
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          missing=""
+          [ -z "$FB_APP_ID" ] && missing="$missing FB_APP_ID"
+          [ -z "$FB_CLIENT_TOKEN" ] && missing="$missing FB_CLIENT_TOKEN"
+          [ -z "$FIREBASE_OPTIONS_DART" ] && missing="$missing FIREBASE_OPTIONS_DART"
+          [ -z "$ANDROID_KEYSTORE_B64" ] && missing="$missing ANDROID_KEYSTORE_B64"
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets, then re-run:$missing"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create Android project
+        run: flutter create --platforms=android --org com.sahr --project-name libpulse .
+
+      - name: Add Firebase and Facebook settings
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          printf '%s\n' "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+          mkdir -p ~/.android
+          echo "$ANDROID_KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          dart run tool/setup_android.dart "${{ secrets.FB_APP_ID }}" "${{ secrets.FB_CLIENT_TOKEN }}"
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libpulse-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
