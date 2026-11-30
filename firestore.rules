@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /groups/{gid} {
+      function isMember() { return request.auth.uid in resource.data.members; }
+      function memberOf() {
+        return request.auth.uid in get(/databases/$(database)/documents/groups/$(gid)).data.members;
+      }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      function added() { return request.resource.data.members.toSet().difference(resource.data.members.toSet()); }
+      function removed() { return resource.data.members.toSet().difference(request.resource.data.members.toSet()); }
+
+      allow read: if signedIn() && (resource.data.isPublic == true || isMember());
+
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60;
+
+      allow update: if signedIn() && (
+        // members update the last-message preview
+        (isMember() && changed().hasOnly(['lastMessage', 'lastAt']))
+        // anyone signed in can join a public group (adding only themselves)
+        || (resource.data.isPublic == true && changed().hasOnly(['members'])
+            && added().hasOnly([request.auth.uid]) && removed().size() == 0)
+        // members can leave (removing only themselves)
+        || (isMember() && changed().hasOnly(['members'])
+            && removed().hasOnly([request.auth.uid]) && added().size() == 0)
+      );
+
+      allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
+
+      match /messages/{mid} {
+        allow read: if signedIn() && memberOf();
+        allow create: if signedIn() && memberOf()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 4000;
+        allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      }
+
+      match /typing/{uid} {
+        allow read: if signedIn() && memberOf();
+        allow write: if signedIn() && request.auth.uid == uid && memberOf();
+      }
+    }
+
+    match /stories/{sid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() <= 150;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

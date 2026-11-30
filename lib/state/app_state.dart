@@ -9,10 +9,12 @@ import '../models/story.dart';
 import '../services/facebook_service.dart';
 import '../services/feed_service.dart';
 import '../services/local_store.dart';
+import '../services/social_service.dart';
 
 class AppState extends ChangeNotifier {
   final store = LocalStore();
   final facebook = FacebookService();
+  final social = SocialService();
   late final FeedService feed = FeedService(facebook);
   final _uuid = const Uuid();
 
@@ -29,6 +31,7 @@ class AppState extends ChangeNotifier {
   Future<void> init() async {
     await store.init();
     await facebook.restore();
+    social.authChanges.listen((_) => notifyListeners());
     stories = store.cachedFeed;
     saved = store.savedStories;
     drafts = store.drafts;
@@ -91,10 +94,23 @@ class AppState extends ChangeNotifier {
 
   // ---------- Facebook account ----------
 
+  /// Facebook Login, then (1) sign in to Firebase with the same token for
+  /// chats/stories and (2) ask the Cloud Function for long-lived tokens.
+  /// If Firebase isn't set up yet, Facebook still works with short-lived tokens.
   Future<void> connectFacebook() async {
     await facebook.connect();
     notifyListeners();
+    final token = facebook.userToken!;
+    try {
+      if (!social.signedIn) await social.signInWithFacebookToken(token);
+      await facebook.applyLongLived(await social.exchangeFacebookToken(token));
+    } catch (e) {
+      firebaseNote = 'Facebook connected, but staying signed in needs the Cloud Function: $e';
+    }
+    notifyListeners();
   }
+
+  String? firebaseNote;
 
   Future<void> disconnectFacebook() async {
     await facebook.disconnect();

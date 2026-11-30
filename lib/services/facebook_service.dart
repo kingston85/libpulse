@@ -37,10 +37,35 @@ class FacebookService {
   List<ManagedPage> pages = [];
 
   bool get isConnected => _userToken != null;
+  String? get userToken => _userToken;
+
+  /// true once the Cloud Function has swapped the short-lived login token for
+  /// a long-lived one (Page tokens derived from it don't expire).
+  bool longLived = false;
+
+  /// Stores the result of SocialService.exchangeFacebookToken.
+  Future<void> applyLongLived(Map<String, dynamic> r) async {
+    _userToken = r['userToken'] as String;
+    await _secure.write(key: _kUserToken, value: _userToken);
+    pages = ((r['pages'] as List?) ?? []).map((p) {
+      final m = Map<String, dynamic>.from(p as Map);
+      return ManagedPage(
+        id: m['id'] as String,
+        name: m['name'] as String,
+        accessToken: m['access_token'] as String,
+        tasks: (m['tasks'] as List?)?.cast<String>() ?? const [],
+        pictureUrl: m['picture'] as String?,
+      );
+    }).toList();
+    await _secure.write(key: _kPages, value: jsonEncode(pages.map((p) => p.toJson()).toList()));
+    longLived = true;
+    await _secure.write(key: 'fb_long_lived', value: '1');
+  }
 
   Future<void> restore() async {
     _userToken = await _secure.read(key: _kUserToken);
     userName = await _secure.read(key: _kUserName);
+    longLived = (await _secure.read(key: 'fb_long_lived')) == '1';
     final raw = await _secure.read(key: _kPages);
     if (raw != null) {
       pages = (jsonDecode(raw) as List).map((e) => ManagedPage.fromJson(e as Map<String, dynamic>)).toList();
@@ -54,7 +79,9 @@ class FacebookService {
       throw FacebookException(result.message ?? 'Facebook login was cancelled.');
     }
     _userToken = result.accessToken!.tokenString;
+    longLived = false;
     await _secure.write(key: _kUserToken, value: _userToken);
+    await _secure.delete(key: 'fb_long_lived');
 
     final me = await _get('/me', {'fields': 'id,name'}, _userToken!);
     userName = me['name'] as String?;
@@ -70,6 +97,8 @@ class FacebookService {
     await _secure.delete(key: _kUserToken);
     await _secure.delete(key: _kPages);
     await _secure.delete(key: _kUserName);
+    await _secure.delete(key: 'fb_long_lived');
+    longLived = false;
   }
 
   /// GET /me/accounts returns each managed Page with its own Page access token.

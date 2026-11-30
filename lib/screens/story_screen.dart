@@ -6,6 +6,7 @@ import '../models/story.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/share_to_group.dart';
 import 'compose_screen.dart';
 
 class StoryScreen extends StatefulWidget {
@@ -77,6 +78,12 @@ class _StoryScreenState extends State<StoryScreen> {
           icon: const Icon(Icons.edit_note),
           label: const Text('Prepare a Facebook post'),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ComposeScreen(fromStory: s))),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.forum_outlined),
+          label: const Text('Discuss in a group'),
+          onPressed: () => shareStoryToGroup(context, s),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(

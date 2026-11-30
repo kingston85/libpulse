@@ -5,6 +5,7 @@ import '../models/story.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/stories_row.dart';
 
 class TrendingScreen extends StatefulWidget {
   const TrendingScreen({super.key});
@@ -66,6 +67,7 @@ class _TrendingScreenState extends State<TrendingScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            const StoriesRow(),
             if (s.loading) const LinearProgressIndicator(),
             if (s.offline)
               _Banner(icon: Icons.cloud_off, text: 'Offline — showing stories saved on your phone.'),

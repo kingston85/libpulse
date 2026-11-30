@@ -28,6 +28,17 @@ class AccountScreen extends StatelessWidget {
                 'It cannot post to your personal profile or to groups automatically — Facebook does not allow it.',
                 style: TextStyle(fontSize: 12, color: LP.muted),
               ),
+              if (fb.isConnected) ...[
+                const SizedBox(height: 6),
+                Text(
+                  fb.longLived ? 'Stays signed in (long-lived token).' : 'Short sign-in: you may need to reconnect every hour or two.',
+                  style: TextStyle(fontSize: 12, color: fb.longLived ? LP.ok : LP.hot),
+                ),
+              ],
+              if (app.firebaseNote != null) ...[
+                const SizedBox(height: 6),
+                Text(app.firebaseNote!, style: const TextStyle(fontSize: 12, color: LP.hot)),
+              ],
               const SizedBox(height: 12),
               if (!fb.isConnected)
                 FilledButton.icon(
@@ -60,6 +71,17 @@ class AccountScreen extends StatelessWidget {
               subtitle: Text(p.canPost ? 'Can post (after approval)' : 'Your role cannot post here'),
             ),
         ],
+        const SizedBox(height: 20),
+        const _Header('Chats & stories account'),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.forum_outlined),
+          title: Text(app.social.signedIn ? 'Signed in as ${app.social.displayName}' : 'Not signed in'),
+          subtitle: Text(app.social.signedIn ? 'Used for groups and 24-hour stories' : 'Sign in from the Chats tab'),
+          trailing: app.social.signedIn
+              ? TextButton(onPressed: () => _run(context, app.social.signOut, 'Signed out.'), child: const Text('Sign out'))
+              : null,
+        ),
         const SizedBox(height: 20),
         const _Header('Story sources'),
         const Text(
