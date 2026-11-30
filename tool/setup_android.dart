@@ -64,6 +64,17 @@ void main(List<String> args) {
     g = g.replaceAll('minSdk = flutter.minSdkVersion', 'minSdk = 23').replaceAll('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23');
     f.writeAsStringSync(g);
   }
+  // flutter_facebook_auth compiles Java for 11 and Kotlin for 17; Gradle refuses
+  // that mix by default. A warning is enough here (the code runs fine on Android).
+  final props = File('android/gradle.properties');
+  if (props.existsSync()) {
+    var p = props.readAsStringSync();
+    if (!p.contains('kotlin.jvm.target.validation.mode')) {
+      p = '${p.trimRight()}\nkotlin.jvm.target.validation.mode=warning\n';
+      props.writeAsStringSync(p);
+    }
+  }
+
   // string resource app_name, used by the FacebookActivity label
   final strings = File('${values.path}/strings.xml');
   if (!strings.existsSync()) {
