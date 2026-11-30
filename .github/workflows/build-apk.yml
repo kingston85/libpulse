@@ -68,13 +68,18 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Build APK
-        run: flutter build apk --release
+      - name: Build APK (one small file per phone type)
+        run: |
+          flutter build apk --release --split-per-abi
+          cd build/app/outputs/flutter-apk
+          # Almost every phone sold since 2019 is arm64: that one is published as app-release.apk
+          cp app-arm64-v8a-release.apk app-release.apk
+          ls -la *.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: libpulse-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/*.apk
           retention-days: 30
 
       - name: Publish as latest release (direct download link)
@@ -83,4 +88,6 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: LibPulse build ${{ github.run_number }}
           make_latest: true
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
