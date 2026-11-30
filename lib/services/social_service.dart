@@ -30,16 +30,37 @@ class SocialService {
   /// Signs in to Firebase with the Facebook token from Facebook Login,
   /// so one login covers both.
   Future<void> signInWithFacebookToken(String facebookToken) async {
-    await _auth.signInWithCredential(FacebookAuthProvider.credential(facebookToken));
+    await _friendly(() => _auth.signInWithCredential(FacebookAuthProvider.credential(facebookToken)));
     await _saveProfile();
+  }
+
+  /// Turns Firebase's internal errors into steps the user can act on.
+  Future<T> _friendly<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } on FirebaseAuthException catch (e) {
+      final m = '${e.code} ${e.message}';
+      if (m.contains('CONFIGURATION_NOT_FOUND') || e.code == 'operation-not-allowed') {
+        throw Exception('Sign-in is not switched on in Firebase yet. Open the Firebase console › Security › '
+            'Authentication › Get started › Sign-in method, and enable Facebook and Email/Password.');
+      }
+      if (e.code == 'invalid-credential') {
+        throw Exception('Firebase rejected the Facebook login. In Firebase › Authentication › Sign-in method › '
+            'Facebook, check the App ID and App Secret match your Meta app.');
+      }
+      if (e.code == 'email-already-in-use') throw Exception('That email already has an account. Tap "I already have an account".');
+      if (e.code == 'wrong-password' || e.code == 'user-not-found') throw Exception('Wrong email or password.');
+      if (e.code == 'weak-password') throw Exception('Use a password of at least 6 characters.');
+      throw Exception(e.message ?? e.code);
+    }
   }
 
   Future<void> signInWithEmail(String email, String password, {String? name, bool create = false}) async {
     if (create) {
-      final cred = await _auth.createUserWithEmailAndPassword(email: email, password: password);
+      final cred = await _friendly(() => _auth.createUserWithEmailAndPassword(email: email, password: password));
       if (name != null && name.trim().isNotEmpty) await cred.user!.updateDisplayName(name.trim());
     } else {
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
+      await _friendly(() => _auth.signInWithEmailAndPassword(email: email, password: password));
     }
     await _saveProfile();
   }

@@ -3,6 +3,8 @@ class Story {
   final String id;
   final String title;
   final String summary;
+  /// Full article text (paragraphs separated by blank lines). Empty until known.
+  String content;
   final String link;
   final String sourceName;
   final String sourceKind; // 'rss' or 'facebook'
@@ -22,6 +24,7 @@ class Story {
     required this.id,
     required this.title,
     required this.summary,
+    this.content = '',
     required this.link,
     required this.sourceName,
     required this.sourceKind,
@@ -42,6 +45,7 @@ class Story {
         'id': id,
         'title': title,
         'summary': summary,
+        'content': content,
         'link': link,
         'sourceName': sourceName,
         'sourceKind': sourceKind,
@@ -60,6 +64,7 @@ class Story {
         id: j['id'] as String,
         title: j['title'] as String,
         summary: j['summary'] as String? ?? '',
+        content: j['content'] as String? ?? '',
         link: j['link'] as String? ?? '',
         sourceName: j['sourceName'] as String? ?? '',
         sourceKind: j['sourceKind'] as String? ?? 'rss',

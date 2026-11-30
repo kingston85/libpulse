@@ -20,6 +20,7 @@ class _SignInCardState extends State<SignInCard> {
   final _name = TextEditingController();
   bool _create = false;
   bool _busy = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -31,10 +32,11 @@ class _SignInCardState extends State<SignInCard> {
 
   Future<void> _go(Future<void> Function() f) async {
     setState(() => _busy = true);
+    setState(() => _error = null);
     try {
       await f();
     } catch (e) {
-      if (mounted) showSnack(context, e.toString());
+      if (mounted) setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -49,10 +51,23 @@ class _SignInCardState extends State<SignInCard> {
       Text(widget.why, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15)),
       const SizedBox(height: 20),
       FilledButton.icon(
-        onPressed: _busy ? null : () => _go(app.connectFacebook),
+        // Reuse the Facebook connection if there is one; show any Firebase error here.
+        onPressed: _busy
+            ? null
+            : () => _go(() async {
+                  if (!app.facebook.isConnected) await app.facebook.connect();
+                  await app.social.signInWithFacebookToken(app.facebook.userToken!);
+                }),
         icon: const Icon(Icons.facebook),
         label: const Text('Continue with Facebook'),
       ),
+      if (_error != null)
+        Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFFEF3F2), borderRadius: BorderRadius.circular(10)),
+          child: Text(_error!, style: const TextStyle(color: LP.hot, fontSize: 13)),
+        ),
       const SizedBox(height: 20),
       const Row(children: [Expanded(child: Divider()), Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Text('or email', style: TextStyle(color: LP.muted))), Expanded(child: Divider())]),
       const SizedBox(height: 12),

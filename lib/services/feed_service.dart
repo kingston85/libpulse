@@ -7,6 +7,7 @@ import 'package:xml/xml.dart';
 
 import '../config.dart';
 import '../models/story.dart';
+import 'article_service.dart';
 import 'facebook_service.dart';
 
 class FeedResult {
@@ -52,6 +53,9 @@ class FeedService {
           e.childElements.where((c) => c.name.qualified == 'media:content').firstOrNull?.getAttribute('url') ??
           e.childElements.where((c) => c.name.qualified == 'media:thumbnail').firstOrNull?.getAttribute('url');
       final desc = _stripHtml(t('description').isNotEmpty ? t('description') : t('summary'));
+      // WordPress feeds usually carry the whole article in <content:encoded>
+      final encoded = e.childElements.where((c) => c.name.qualified == 'content:encoded').firstOrNull?.innerText ?? '';
+      final full = htmlToText(encoded);
       return Story(
         id: 'rss_${link.hashCode}',
         title: _stripHtml(t('title')),
@@ -61,6 +65,7 @@ class FeedService {
         sourceKind: 'rss',
         published: _parseDate(rawDate),
         imageUrl: image,
+        content: full.length > desc.length + 80 ? full : '',
       );
     }).where((s) => s.title.isNotEmpty).toList();
   }

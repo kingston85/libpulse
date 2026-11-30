@@ -16,7 +16,8 @@ import '../widgets/common.dart';
 class ComposeScreen extends StatefulWidget {
   final Story? fromStory;
   final PostDraft? editing;
-  const ComposeScreen({super.key, this.fromStory, this.editing});
+  final String? initialMessage; // e.g. an AI-drafted analysis post
+  const ComposeScreen({super.key, this.fromStory, this.editing, this.initialMessage});
 
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();
@@ -34,7 +35,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
     super.initState();
     final e = widget.editing;
     final s = widget.fromStory;
-    _msg = TextEditingController(text: e?.message ?? (s != null ? '${s.title}\n\nVia ${s.sourceName}. What do you think?' : ''));
+    _msg = TextEditingController(text: e?.message ?? widget.initialMessage ?? (s != null ? '${s.title}\n\nVia ${s.sourceName}. What do you think?' : ''));
     _link = TextEditingController(text: e?.link ?? s?.link ?? '');
     _imagePath = e?.imagePath;
     _when = e?.scheduledFor;

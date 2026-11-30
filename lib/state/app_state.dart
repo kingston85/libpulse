@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../config.dart';
 import '../models/post_draft.dart';
 import '../models/story.dart';
+import '../services/ai_service.dart';
 import '../services/facebook_service.dart';
 import '../services/feed_service.dart';
 import '../services/local_store.dart';
@@ -15,6 +16,7 @@ class AppState extends ChangeNotifier {
   final store = LocalStore();
   final facebook = FacebookService();
   final social = SocialService();
+  final ai = AiService();
   late final FeedService feed = FeedService(facebook);
   final _uuid = const Uuid();
 
@@ -105,7 +107,10 @@ class AppState extends ChangeNotifier {
       if (!social.signedIn) await social.signInWithFacebookToken(token);
       await facebook.applyLongLived(await social.exchangeFacebookToken(token));
     } catch (e) {
-      firebaseNote = 'Facebook connected, but staying signed in needs the Cloud Function: $e';
+      final m = e.toString().replaceFirst('Exception: ', '');
+      firebaseNote = social.signedIn
+          ? 'Facebook connected. Staying signed in for weeks needs the Cloud Function (Blaze plan) — until then, reconnect when asked.'
+          : 'Facebook connected for posting. Chats need Firebase sign-in: $m';
     }
     notifyListeners();
   }
